@@ -41,30 +41,30 @@ https://github.com/user-attachments/assets/e48e8374-1df3-4eec-b63d-37769962f41b
 ## 系统架构与算法
 
 ```mermaid
-flowchart LR
-    SENS["Sensors<br/>4xCAN · IMU · SBUS / SHM"] --> EST["State Estimation<br/>Contact + 18-DoF KF"]
-    EST --> PLAN["Gait & Foot Planner<br/>Trot + 2D Raibert"]
-    EST --> MPC["SRBD-MPC (~41.7 Hz)<br/>13-State · 96x160 QP"]
-    EST --> DYN["Closed-Chain Dynamics<br/>26->18 Map · 18-DoF"]
+flowchart TD
+    SENS["传感与指令输入<br/>4×CAN · IMU · SBUS / SHM"] --> EST["状态估计<br/>触地检测 + 18-DoF KF"]
+    EST --> PLAN["步态与落脚规划<br/>Trot + 2D Raibert"]
+    EST --> MPC["SRBD-MPC (~41.7 Hz)<br/>13 态 · 96×160 QP"]
+    EST --> DYN["闭链约化动力学<br/>26→18 投影 · 18-DoF"]
     PLAN --> MPC
-    PLAN --> WBC["Weighted WBC (500 Hz)<br/>30x38 QP · +-17 Nm"]
+    PLAN --> WBC["Weighted WBC (500 Hz)<br/>30×38 QP · ±17 Nm"]
     MPC -->|"f_ref"| WBC
     DYN -->|"M_bar, h_bar, J_c"| WBC
-    WBC -->|"tau_a, q_next"| ACT["Actuators<br/>12xRobStride RS02"]
+    WBC -->|"tau_a, q_next"| ACT["执行器<br/>12×RobStride RS02"]
 ```
 
 ### SRBD-MPC (`legged_interface/mpc`)
 
-状态向量定义在世界系（ENU），并入重力分量作为第 13 维状态：$`\boldsymbol{x} = [\phi, \theta, \psi, \boldsymbol{p}, \boldsymbol{\omega}, \boldsymbol{v}, g]^T \in \mathbb{R}^{13}`$。在当前偏航角 $`\psi`$ 下计算等效世界系惯量 $`\boldsymbol{I}_w = \boldsymbol{R}_z(\psi)\boldsymbol{I}_b\boldsymbol{R}_z^T(\psi)`$（$`\boldsymbol{I}_b = \operatorname{diag}(0.145, 0.373, 0.450)\;\text{kg}\cdot\text{m}^2`$），经前向欧拉离散并按预测时域 `H = 8`、`dt = 0.03 s`（前瞻 `0.24 s`）凝聚为 96 变量 × 160 约束的稠密凸 QP：
+状态向量定义在世界系（ENU），并入重力分量作为第 13 维状态：$`\boldsymbol{x} = [\phi, \theta, \psi, \boldsymbol{p}, \boldsymbol{\omega}, \boldsymbol{v}, g]^T \in \mathbb{R}^{13}`$。在当前偏航角 $`\psi`$ 下计算等效世界系惯量 $`\boldsymbol{I}_w = \boldsymbol{R}_z(\psi)\boldsymbol{I}_b\boldsymbol{R}_z^T(\psi)`$（$`\boldsymbol{I}_b = \mathrm{diag}(0.145, 0.373, 0.450)\;\text{kg}\cdot\text{m}^2`$），经前向欧拉离散并按预测时域 `H = 8`、`dt = 0.03 s`（前瞻 `0.24 s`）凝聚为 96 变量 × 160 约束的稠密凸 QP：
 
 $$
-\min_{\boldsymbol{U} \in \mathbb{R}^{96}} \; \tfrac{1}{2}\boldsymbol{U}^T(\boldsymbol{B}_{qp}^T \boldsymbol{Q}\boldsymbol{B}_{qp} + \boldsymbol{R})\boldsymbol{U} + \left[\boldsymbol{B}_{qp}^T \boldsymbol{Q}(\boldsymbol{A}_{qp}\boldsymbol{x}_0 - \boldsymbol{X}_{\text{ref}})\right]^T \boldsymbol{U}
+\min_{\boldsymbol{U} \in \mathbb{R}^{96}} \; \frac{1}{2}\boldsymbol{U}^T(\boldsymbol{B}_{qp}^T \boldsymbol{Q}\boldsymbol{B}_{qp} + \boldsymbol{R})\boldsymbol{U} + \left[\boldsymbol{B}_{qp}^T \boldsymbol{Q}(\boldsymbol{A}_{qp}\boldsymbol{x}_0 - \boldsymbol{X}_{\text{ref}})\right]^T \boldsymbol{U}
 $$
 
 - **约束**：支撑腿施加单边法向力界 $`f_{z,\min} \le f_z \le f_{z,\max}`$ 与四棱锥摩擦锥 $`|f_x|, |f_y| \le \mu f_z`$；摆动腿锁定三分力为 0。
 - **调度**：12 分频（`~41.7 Hz`）求解，偏航参考作 $`\pm\pi`$ 展开，水平位置权重置 0 以面向速度与姿态跟踪；输出第 0 步最优足端反力 $`\boldsymbol{f}_{\text{ref}}^{\text{world}}`$。
 
-### Closed-Chain Weighted WBC (`legged_wbc`, `legged_interface/model`)
+### 闭链 Weighted WBC (`legged_wbc`, `legged_interface/model`)
 
 **18-DoF 闭链约化动力学**：针对缩放五连杆构型（`l1=0.13 m`, `l2=0.16 m`, `l3=0.055 m`, `gamma=60°`），构建一阶/二阶解析闭链映射 $`\dot{\boldsymbol{q}}_p = \boldsymbol{J}_{pa}\dot{\boldsymbol{q}}_a,\; \ddot{\boldsymbol{q}}_p = \boldsymbol{J}_{pa}\ddot{\boldsymbol{q}}_a + \boldsymbol{b}_p`$，将 26 维树状坐标切空间投影至 18 维独立广义速度 $`\boldsymbol{v}_{18} = [\boldsymbol{v}_b^w, \boldsymbol{\omega}_b^w, \dot{\boldsymbol{q}}_a]^T`$。计入机身（`9.60 kg`）、16 根铝合金连杆（`1.92 kg`）与转子反射惯量（`0.0060 kg·m²`）：
 
@@ -77,12 +77,12 @@ $$
 **硬约束与力矩映射**：38 行线性约束包含 6 条浮动基约化动力学等式、20 条法向力与四棱摩擦锥约束（摆动腿锁零）及 12 条主动电机力矩限幅（$`|\boldsymbol{\tau}_a| \le 17\;\text{Nm}`$）。求解后由逆动力学反算前馈力矩并执行单步积分：
 
 $$
-\boldsymbol{\tau}_a = \bar{\boldsymbol{M}}_a\dot{\boldsymbol{v}}_{18} + \bar{\boldsymbol{h}}_a - \boldsymbol{J}_{ca}^T\boldsymbol{f}_c, \qquad \boldsymbol{q}_{\text{next}} = \boldsymbol{q} + \dot{\boldsymbol{q}}\Delta t + \tfrac{1}{2}\ddot{\boldsymbol{q}}_a\Delta t^2
+\boldsymbol{\tau}_a = \bar{\boldsymbol{M}}_a\dot{\boldsymbol{v}}_{18} + \bar{\boldsymbol{h}}_a - \boldsymbol{J}_{ca}^T\boldsymbol{f}_c, \qquad \boldsymbol{q}_{\text{next}} = \boldsymbol{q} + \dot{\boldsymbol{q}}\Delta t + \frac{1}{2}\ddot{\boldsymbol{q}}_a\Delta t^2
 $$
 
 单拍 QP 异常时自动回退至重力前馈以维持输出连续。
 
-### Solver, Estimation & Planning
+### 求解器、状态估计与规划
 
 - **ADMM QP (`legged_common/admm_qp`)**：编译期定长模板 `AdmmQpSolver<N, M>`，自动识别等式约束并赋予更高惩罚因子 $`\rho_{\text{eq}}`$；每次求解仅执行一次 `Eigen::LDLT` 分解，迭代内完成过松弛（$`\alpha = 1.6`$）箱式投影与帧间热启动，统一求解 MPC（`96×160`）与 WBC（`30×38`）。
 - **状态估计 (`legged_estimation`)**：18 维接触融合卡尔曼滤波（逐腿 7×7 Joseph 形式更新保障半正定，摆动腿施加噪声膨胀，含互补滤波兜底）；结合力矩残差与垂向高度误差双判据触地检测及双阈值（`0.70 / 0.30`）非对称迟滞滤波。

@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 
 # install-autostart.sh —— 一键装开机自启: CAN看门狗 + 狗控制
 # 用法: cd ~/Desktop/legged && sudo scripts/install-autostart.sh
@@ -36,7 +36,7 @@ SVC
 
 cat > /etc/systemd/system/trot-quad.service << 'SVC'
 [Unit]
-Description=Dog VMC trot controller
+Description=Legged Parallel Quadruped MPC+WBC Controller
 After=can-watchdog.service
 
 [Service]
@@ -44,7 +44,7 @@ Type=simple
 User=rc
 WorkingDirectory=/home/rc/Desktop/legged
 Environment=CAN_RESET_SCRIPT=/home/rc/Desktop/legged/scripts/can-reset.sh
-ExecStart=/home/rc/Desktop/legged/install/parallel/lib/parallel/trot_quad
+ExecStart=/home/rc/Desktop/legged/install/legged_controllers/lib/legged_controllers/legged_controller_node
 Restart=no
 LimitRTPRIO=99
 LimitMEMLOCK=infinity

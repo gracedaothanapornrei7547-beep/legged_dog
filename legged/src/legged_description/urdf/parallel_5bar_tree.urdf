@@ -1,0 +1,339 @@
+<?xml version="1.0"?>
+<!--
+  parallel_5bar_tree.urdf
+  12-DoF 并联五连杆 (5-bar pantograph + 60° 斜轴) 四足机器人 26-DoF 树状开链模型
+  说明:
+    - 在每条腿 B 点铰链处"切开"，形成支链 1 (OA->ABL->foot) 与支链 2 (OC->CB)。
+    - 总自由度 = 6 (free-flyer base) + 12 (主动 th3, th1, th2 × 4) + 8 (被动 qp1, qp2 × 4) = 26。
+    - 坐标系: 标准右手 FLU (+X 前, +Y 左, +Z 上)。
+    - 连杆长度: l1=0.13 m, l2=0.16 m, l3=0.055 m (ABL=l2+l3=0.215 m), gamma=60°。
+    - 镜像腿轴向已通过 u_body = (sy*sz*sin60°, 0, sx*sy*cos60°), a_body = (0, -sx*sz, 0)
+      与 LegKinematics + LegCalibration 严格对齐 (误差 < 1e-14)。
+    - 质量与惯量依据实机装配参数设定 (铝合金密度 2700 kg/m^3；整机 11.52 kg: 机身 9.60 kg + 4×0.48 kg)。
+    - 电机转子反射惯量 I_rotor * N^2 不写入连杆惯量，在闭链约化后叠加到 M_bar 主动关节对角线。
+-->
+<robot name="parallel_5bar_quadruped">
+
+  <!-- ==================== 机身 (Floating Base) ==================== -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="9.60"/>
+      <inertia ixx="0.085" ixy="0" ixz="0" iyy="0.266" iyz="0" izz="0.338"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.46 0.22 0.10"/></geometry>
+      <material name="body_gray"><color rgba="0.35 0.38 0.42 1.0"/></material>
+    </visual>
+  </link>
+
+  <!-- ==================== FL (sx=+1, sy=-1, sz=-1, hip=(+0.201, +0.102, 0)) ==================== -->
+  <joint name="fl_th3" type="revolute">
+    <parent link="base_link"/><child link="fl_hip_link"/>
+    <origin xyz="0.201 0.102 0" rpy="0 0 0"/>
+    <axis xyz="0.8660254037844386 0 -0.5"/>
+    <limit lower="-1.0472" upper="0.5236" effort="17" velocity="44"/>
+  </joint>
+  <link name="fl_hip_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+
+  <joint name="fl_th1" type="revolute">
+    <parent link="fl_hip_link"/><child link="fl_oa_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8203" upper="1.3963" effort="17" velocity="44"/>
+  </joint>
+  <link name="fl_oa_link">
+    <inertial>
+      <origin xyz="0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="fl_qp1" type="revolute">
+    <parent link="fl_oa_link"/><child link="fl_abl_link"/>
+    <origin xyz="0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="fl_abl_link">
+    <inertial>
+      <origin xyz="0.1075 0 0" rpy="0 0 0"/>
+      <mass value="0.175"/>
+      <inertia ixx="2.0e-5" ixy="0" ixz="0" iyy="6.80e-4" iyz="0" izz="6.95e-4"/>
+    </inertial>
+  </link>
+  <joint name="fl_foot_fixed" type="fixed">
+    <parent link="fl_abl_link"/><child link="fl_foot"/>
+    <origin xyz="0.215 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="fl_foot"/>
+
+  <joint name="fl_th2" type="revolute">
+    <parent link="fl_hip_link"/><child link="fl_oc_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="1.5708" upper="2.6964" effort="17" velocity="44"/>
+  </joint>
+  <link name="fl_oc_link">
+    <inertial>
+      <origin xyz="0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="fl_qp2" type="revolute">
+    <parent link="fl_oc_link"/><child link="fl_cb_link"/>
+    <origin xyz="0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="fl_cb_link">
+    <inertial>
+      <origin xyz="0.08 0 0" rpy="0 0 0"/>
+      <mass value="0.115"/>
+      <inertia ixx="1.3e-5" ixy="0" ixz="0" iyy="3.94e-4" iyz="0" izz="4.06e-4"/>
+    </inertial>
+  </link>
+  <joint name="fl_b_branch2_fixed" type="fixed">
+    <parent link="fl_cb_link"/><child link="fl_b_branch2"/>
+    <origin xyz="0.16 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="fl_b_branch2"/>
+
+  <!-- ==================== FR (sx=+1, sy=+1, sz=-1, hip=(+0.201, -0.102, 0)) ==================== -->
+  <joint name="fr_th3" type="revolute">
+    <parent link="base_link"/><child link="fr_hip_link"/>
+    <origin xyz="0.201 -0.102 0" rpy="0 0 0"/>
+    <axis xyz="-0.8660254037844386 0 0.5"/>
+    <limit lower="-1.0472" upper="0.5236" effort="17" velocity="44"/>
+  </joint>
+  <link name="fr_hip_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+
+  <joint name="fr_th1" type="revolute">
+    <parent link="fr_hip_link"/><child link="fr_oa_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8203" upper="1.3963" effort="17" velocity="44"/>
+  </joint>
+  <link name="fr_oa_link">
+    <inertial>
+      <origin xyz="0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="fr_qp1" type="revolute">
+    <parent link="fr_oa_link"/><child link="fr_abl_link"/>
+    <origin xyz="0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="fr_abl_link">
+    <inertial>
+      <origin xyz="0.1075 0 0" rpy="0 0 0"/>
+      <mass value="0.175"/>
+      <inertia ixx="2.0e-5" ixy="0" ixz="0" iyy="6.80e-4" iyz="0" izz="6.95e-4"/>
+    </inertial>
+  </link>
+  <joint name="fr_foot_fixed" type="fixed">
+    <parent link="fr_abl_link"/><child link="fr_foot"/>
+    <origin xyz="0.215 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="fr_foot"/>
+
+  <joint name="fr_th2" type="revolute">
+    <parent link="fr_hip_link"/><child link="fr_oc_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="1.5708" upper="2.6964" effort="17" velocity="44"/>
+  </joint>
+  <link name="fr_oc_link">
+    <inertial>
+      <origin xyz="0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="fr_qp2" type="revolute">
+    <parent link="fr_oc_link"/><child link="fr_cb_link"/>
+    <origin xyz="0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="fr_cb_link">
+    <inertial>
+      <origin xyz="0.08 0 0" rpy="0 0 0"/>
+      <mass value="0.115"/>
+      <inertia ixx="1.3e-5" ixy="0" ixz="0" iyy="3.94e-4" iyz="0" izz="4.06e-4"/>
+    </inertial>
+  </link>
+  <joint name="fr_b_branch2_fixed" type="fixed">
+    <parent link="fr_cb_link"/><child link="fr_b_branch2"/>
+    <origin xyz="0.16 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="fr_b_branch2"/>
+
+  <!-- ==================== BL (sx=-1, sy=-1, sz=-1, hip=(-0.201, +0.102, 0)) ==================== -->
+  <joint name="bl_th3" type="revolute">
+    <parent link="base_link"/><child link="bl_hip_link"/>
+    <origin xyz="-0.201 0.102 0" rpy="0 0 0"/>
+    <axis xyz="0.8660254037844386 0 0.5"/>
+    <limit lower="-1.0472" upper="0.5236" effort="17" velocity="44"/>
+  </joint>
+  <link name="bl_hip_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+
+  <joint name="bl_th1" type="revolute">
+    <parent link="bl_hip_link"/><child link="bl_oa_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.8203" upper="1.3963" effort="17" velocity="44"/>
+  </joint>
+  <link name="bl_oa_link">
+    <inertial>
+      <origin xyz="-0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="bl_qp1" type="revolute">
+    <parent link="bl_oa_link"/><child link="bl_abl_link"/>
+    <origin xyz="-0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="bl_abl_link">
+    <inertial>
+      <origin xyz="-0.1075 0 0" rpy="0 0 0"/>
+      <mass value="0.175"/>
+      <inertia ixx="2.0e-5" ixy="0" ixz="0" iyy="6.80e-4" iyz="0" izz="6.95e-4"/>
+    </inertial>
+  </link>
+  <joint name="bl_foot_fixed" type="fixed">
+    <parent link="bl_abl_link"/><child link="bl_foot"/>
+    <origin xyz="-0.215 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="bl_foot"/>
+
+  <joint name="bl_th2" type="revolute">
+    <parent link="bl_hip_link"/><child link="bl_oc_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="1.5708" upper="2.6964" effort="17" velocity="44"/>
+  </joint>
+  <link name="bl_oc_link">
+    <inertial>
+      <origin xyz="-0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="bl_qp2" type="revolute">
+    <parent link="bl_oc_link"/><child link="bl_cb_link"/>
+    <origin xyz="-0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="bl_cb_link">
+    <inertial>
+      <origin xyz="-0.08 0 0" rpy="0 0 0"/>
+      <mass value="0.115"/>
+      <inertia ixx="1.3e-5" ixy="0" ixz="0" iyy="3.94e-4" iyz="0" izz="4.06e-4"/>
+    </inertial>
+  </link>
+  <joint name="bl_b_branch2_fixed" type="fixed">
+    <parent link="bl_cb_link"/><child link="bl_b_branch2"/>
+    <origin xyz="-0.16 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="bl_b_branch2"/>
+
+  <!-- ==================== BR (sx=-1, sy=+1, sz=-1, hip=(-0.201, -0.102, 0)) ==================== -->
+  <joint name="br_th3" type="revolute">
+    <parent link="base_link"/><child link="br_hip_link"/>
+    <origin xyz="-0.201 -0.102 0" rpy="0 0 0"/>
+    <axis xyz="-0.8660254037844386 0 -0.5"/>
+    <limit lower="-1.0472" upper="0.5236" effort="17" velocity="44"/>
+  </joint>
+  <link name="br_hip_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+
+  <joint name="br_th1" type="revolute">
+    <parent link="br_hip_link"/><child link="br_oa_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.8203" upper="1.3963" effort="17" velocity="44"/>
+  </joint>
+  <link name="br_oa_link">
+    <inertial>
+      <origin xyz="-0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="br_qp1" type="revolute">
+    <parent link="br_oa_link"/><child link="br_abl_link"/>
+    <origin xyz="-0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="br_abl_link">
+    <inertial>
+      <origin xyz="-0.1075 0 0" rpy="0 0 0"/>
+      <mass value="0.175"/>
+      <inertia ixx="2.0e-5" ixy="0" ixz="0" iyy="6.80e-4" iyz="0" izz="6.95e-4"/>
+    </inertial>
+  </link>
+  <joint name="br_foot_fixed" type="fixed">
+    <parent link="br_abl_link"/><child link="br_foot"/>
+    <origin xyz="-0.215 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="br_foot"/>
+
+  <joint name="br_th2" type="revolute">
+    <parent link="br_hip_link"/><child link="br_oc_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="1.5708" upper="2.6964" effort="17" velocity="44"/>
+  </joint>
+  <link name="br_oc_link">
+    <inertial>
+      <origin xyz="-0.065 0 0" rpy="0 0 0"/>
+      <mass value="0.095"/>
+      <inertia ixx="1.0e-5" ixy="0" ixz="0" iyy="2.09e-4" iyz="0" izz="2.18e-4"/>
+    </inertial>
+  </link>
+
+  <joint name="br_qp2" type="revolute">
+    <parent link="br_oc_link"/><child link="br_cb_link"/>
+    <origin xyz="-0.13 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2832" upper="6.2832" effort="0" velocity="88"/>
+  </joint>
+  <link name="br_cb_link">
+    <inertial>
+      <origin xyz="-0.08 0 0" rpy="0 0 0"/>
+      <mass value="0.115"/>
+      <inertia ixx="1.3e-5" ixy="0" ixz="0" iyy="3.94e-4" iyz="0" izz="4.06e-4"/>
+    </inertial>
+  </link>
+  <joint name="br_b_branch2_fixed" type="fixed">
+    <parent link="br_cb_link"/><child link="br_b_branch2"/>
+    <origin xyz="-0.16 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="br_b_branch2"/>
+
+</robot>

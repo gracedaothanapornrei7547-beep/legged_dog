@@ -1,11 +1,17 @@
-﻿# clangd 配置：C++17 + Eigen3 include 路径
 CompileFlags:
+  CompilationDatabase: build
   Add:
     - -std=c++17
     - -D_GNU_SOURCE
     - -D_USE_MATH_DEFINES
+    - -DEIGEN_DONT_PARALLELIZE
     - -Wno-unknown-pragmas
-    - -I/home/rum/桌面/robot/12并联力控/legged_control/legged/src/parallel/include
+    - -Isrc/legged_common/include
+    - -Isrc/legged_interface/include
+    - -Isrc/legged_estimation/include
+    - -Isrc/legged_wbc/include
+    - -Isrc/legged_hw/include
+    - -Isrc/legged_controllers/include
     - -I/usr/include/eigen3
 
 Diagnostics:

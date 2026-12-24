@@ -1,0 +1,167 @@
+<!--
+  parallel_5bar_mujoco.xml
+  12-DoF 并联五连杆四足机器人整机闭链物理模型 (4 × equality connect 闭合 B 点铰链)
+  说明:
+    - 几何尺寸、质量惯量与 urdf/parallel_5bar_tree.urdf 及 closed_chain_map.{hpp,cpp} 1:1 一致。
+    - 坐标系: 标准右手 FLU (+X 前, +Y 左, +Z 上)，12 个主动执行器力矩上限为 [-17, 17] Nm。
+    - 用于整机闭链动力学与控制算法验证 (静站重力平衡、单腿摆动与对角小跑抗扰)。
+-->
+<mujoco model="parallel_5bar_quadruped">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="false"/>
+  <option timestep="0.001" gravity="0 0 -9.81" iterations="50" solver="Newton"/>
+
+  <default>
+    <joint damping="0.01" armature="0.0"/>
+    <geom contype="0" conaffinity="0" rgba="0.45 0.50 0.58 1"/>
+    <motor ctrllimited="true" ctrlrange="-17 17"/>
+    <default class="active_joint">
+      <joint armature="0.0060" damping="0.02"/>
+    </default>
+    <default class="foot_geom">
+      <geom type="sphere" size="0.018" contype="1" conaffinity="1" friction="0.7 0.005 0.0001" rgba="0.15 0.15 0.15 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1"/>
+    <geom name="ground" type="plane" size="10 10 0.1" contype="1" conaffinity="1" friction="0.7 0.005 0.0001" rgba="0.85 0.85 0.82 1"/>
+
+    <body name="base_link" pos="0 0 0.25">
+      <freejoint name="root"/>
+      <inertial pos="0 0 0" mass="9.60" diaginertia="0.085 0.266 0.338"/>
+      <geom type="box" size="0.23 0.11 0.05" rgba="0.30 0.34 0.40 1"/>
+
+      <!-- FL (sx=+1, sy=-1, sz=-1) -->
+      <body name="fl_hip_link" pos="0.201 0.102 0">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="fl_th3" class="active_joint" type="hinge" axis="0.8660254037844386 0 -0.5" range="-1.0472 0.5236"/>
+        <body name="fl_oa_link" pos="0 0 0">
+          <inertial pos="0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="fl_th1" class="active_joint" type="hinge" axis="0 1 0" range="-0.8203 1.3963"/>
+          <geom type="capsule" fromto="0 0 0 0.13 0 0" size="0.01"/>
+          <body name="fl_abl_link" pos="0.13 0 0">
+            <inertial pos="0.1075 0 0" mass="0.175" diaginertia="2.0e-5 6.80e-4 6.95e-4"/>
+            <joint name="fl_qp1" type="hinge" axis="0 1 0"/>
+            <geom type="capsule" fromto="0 0 0 0.215 0 0" size="0.009"/>
+            <geom name="fl_foot" class="foot_geom" pos="0.215 0 0"/>
+          </body>
+        </body>
+        <body name="fl_oc_link" pos="0 0 0">
+          <inertial pos="0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="fl_th2" class="active_joint" type="hinge" axis="0 1 0" range="1.5708 2.6964"/>
+          <geom type="capsule" fromto="0 0 0 0.13 0 0" size="0.01"/>
+          <body name="fl_cb_link" pos="0.13 0 0">
+            <inertial pos="0.08 0 0" mass="0.115" diaginertia="1.3e-5 3.94e-4 4.06e-4"/>
+            <joint name="fl_qp2" type="hinge" axis="0 1 0"/>
+            <geom type="capsule" fromto="0 0 0 0.16 0 0" size="0.008"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- FR (sx=+1, sy=+1, sz=-1) -->
+      <body name="fr_hip_link" pos="0.201 -0.102 0">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="fr_th3" class="active_joint" type="hinge" axis="-0.8660254037844386 0 0.5" range="-1.0472 0.5236"/>
+        <body name="fr_oa_link" pos="0 0 0">
+          <inertial pos="0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="fr_th1" class="active_joint" type="hinge" axis="0 1 0" range="-0.8203 1.3963"/>
+          <geom type="capsule" fromto="0 0 0 0.13 0 0" size="0.01"/>
+          <body name="fr_abl_link" pos="0.13 0 0">
+            <inertial pos="0.1075 0 0" mass="0.175" diaginertia="2.0e-5 6.80e-4 6.95e-4"/>
+            <joint name="fr_qp1" type="hinge" axis="0 1 0"/>
+            <geom type="capsule" fromto="0 0 0 0.215 0 0" size="0.009"/>
+            <geom name="fr_foot" class="foot_geom" pos="0.215 0 0"/>
+          </body>
+        </body>
+        <body name="fr_oc_link" pos="0 0 0">
+          <inertial pos="0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="fr_th2" class="active_joint" type="hinge" axis="0 1 0" range="1.5708 2.6964"/>
+          <geom type="capsule" fromto="0 0 0 0.13 0 0" size="0.01"/>
+          <body name="fr_cb_link" pos="0.13 0 0">
+            <inertial pos="0.08 0 0" mass="0.115" diaginertia="1.3e-5 3.94e-4 4.06e-4"/>
+            <joint name="fr_qp2" type="hinge" axis="0 1 0"/>
+            <geom type="capsule" fromto="0 0 0 0.16 0 0" size="0.008"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- BL (sx=-1, sy=-1, sz=-1) -->
+      <body name="bl_hip_link" pos="-0.201 0.102 0">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="bl_th3" class="active_joint" type="hinge" axis="0.8660254037844386 0 0.5" range="-1.0472 0.5236"/>
+        <body name="bl_oa_link" pos="0 0 0">
+          <inertial pos="-0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="bl_th1" class="active_joint" type="hinge" axis="0 -1 0" range="-0.8203 1.3963"/>
+          <geom type="capsule" fromto="0 0 0 -0.13 0 0" size="0.01"/>
+          <body name="bl_abl_link" pos="-0.13 0 0">
+            <inertial pos="-0.1075 0 0" mass="0.175" diaginertia="2.0e-5 6.80e-4 6.95e-4"/>
+            <joint name="bl_qp1" type="hinge" axis="0 -1 0"/>
+            <geom type="capsule" fromto="0 0 0 -0.215 0 0" size="0.009"/>
+            <geom name="bl_foot" class="foot_geom" pos="-0.215 0 0"/>
+          </body>
+        </body>
+        <body name="bl_oc_link" pos="0 0 0">
+          <inertial pos="-0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="bl_th2" class="active_joint" type="hinge" axis="0 -1 0" range="1.5708 2.6964"/>
+          <geom type="capsule" fromto="0 0 0 -0.13 0 0" size="0.01"/>
+          <body name="bl_cb_link" pos="-0.13 0 0">
+            <inertial pos="-0.08 0 0" mass="0.115" diaginertia="1.3e-5 3.94e-4 4.06e-4"/>
+            <joint name="bl_qp2" type="hinge" axis="0 -1 0"/>
+            <geom type="capsule" fromto="0 0 0 -0.16 0 0" size="0.008"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- BR (sx=-1, sy=+1, sz=-1) -->
+      <body name="br_hip_link" pos="-0.201 -0.102 0">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+        <joint name="br_th3" class="active_joint" type="hinge" axis="-0.8660254037844386 0 -0.5" range="-1.0472 0.5236"/>
+        <body name="br_oa_link" pos="0 0 0">
+          <inertial pos="-0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="br_th1" class="active_joint" type="hinge" axis="0 -1 0" range="-0.8203 1.3963"/>
+          <geom type="capsule" fromto="0 0 0 -0.13 0 0" size="0.01"/>
+          <body name="br_abl_link" pos="-0.13 0 0">
+            <inertial pos="-0.1075 0 0" mass="0.175" diaginertia="2.0e-5 6.80e-4 6.95e-4"/>
+            <joint name="br_qp1" type="hinge" axis="0 -1 0"/>
+            <geom type="capsule" fromto="0 0 0 -0.215 0 0" size="0.009"/>
+            <geom name="br_foot" class="foot_geom" pos="-0.215 0 0"/>
+          </body>
+        </body>
+        <body name="br_oc_link" pos="0 0 0">
+          <inertial pos="-0.065 0 0" mass="0.095" diaginertia="1.0e-5 2.09e-4 2.18e-4"/>
+          <joint name="br_th2" class="active_joint" type="hinge" axis="0 -1 0" range="1.5708 2.6964"/>
+          <geom type="capsule" fromto="0 0 0 -0.13 0 0" size="0.01"/>
+          <body name="br_cb_link" pos="-0.13 0 0">
+            <inertial pos="-0.08 0 0" mass="0.115" diaginertia="1.3e-5 3.94e-4 4.06e-4"/>
+            <joint name="br_qp2" type="hinge" axis="0 -1 0"/>
+            <geom type="capsule" fromto="0 0 0 -0.16 0 0" size="0.008"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- 闭链约束: 4 条腿 B 点铰链闭合 -->
+  <equality>
+    <connect name="fl_loop_b" body1="fl_abl_link" body2="fl_cb_link" anchor="0.16 0 0"/>
+    <connect name="fr_loop_b" body1="fr_abl_link" body2="fr_cb_link" anchor="0.16 0 0"/>
+    <connect name="bl_loop_b" body1="bl_abl_link" body2="bl_cb_link" anchor="-0.16 0 0"/>
+    <connect name="br_loop_b" body1="br_abl_link" body2="br_cb_link" anchor="-0.16 0 0"/>
+  </equality>
+
+  <!-- 12 个主动电机力矩执行器 (顺序: FL, FR, BL, BR × th3, th1, th2) -->
+  <actuator>
+    <motor name="fl_th3_act" joint="fl_th3"/>
+    <motor name="fl_th1_act" joint="fl_th1"/>
+    <motor name="fl_th2_act" joint="fl_th2"/>
+    <motor name="fr_th3_act" joint="fr_th3"/>
+    <motor name="fr_th1_act" joint="fr_th1"/>
+    <motor name="fr_th2_act" joint="fr_th2"/>
+    <motor name="bl_th3_act" joint="bl_th3"/>
+    <motor name="bl_th1_act" joint="bl_th1"/>
+    <motor name="bl_th2_act" joint="bl_th2"/>
+    <motor name="br_th3_act" joint="br_th3"/>
+    <motor name="br_th1_act" joint="br_th1"/>
+    <motor name="br_th2_act" joint="br_th2"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>legged_controllers</name>
+  <version>1.0.0</version>
+  <description>Top-level MPC+WBC controller node, terrain presets, SBUS and /cmd_vel SHM bridge, and verification tools (wbc_verify, imu_test).</description>
+  <maintainer email="rc@robocan.local">rc</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>eigen</depend>
+  <depend>legged_common</depend>
+  <depend>legged_interface</depend>
+  <depend>legged_estimation</depend>
+  <depend>legged_wbc</depend>
+  <depend>legged_hw</depend>
+  <build_depend>rclcpp</build_depend>
+  <build_depend>geometry_msgs</build_depend>
+  <exec_depend>rclcpp</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -13,7 +13,15 @@
 > [!NOTE]
 > 当前 `main` 分支为 `v2.0`（SRBD-MPC + 18-DoF 闭链约化动力学 Weighted WBC）。早期基于 VMC 与闭式力分配的实现归档于 [`v1.0`](https://github.com/gracedaothanapornrei7547-beep/legged_dog/tree/v1.0) 标签。
 
-## Demo
+## 核心特性
+
+- **零第三方求解器依赖**：全栈基于 C++17 与 Eigen3 实现，内置编译期定长 ADMM QP 求解器，不依赖 Pinocchio、OCS2、OSQP 或 qpOASES。
+- **闭链解析动力学建模**：针对 60° 斜轴缩放五连杆机构，推导 26 → 18 维一阶/二阶闭链切空间投影及含 16 根连杆惯量与转子反射惯量的 18-DoF 约化动力学。
+- **SRBD-MPC + Weighted WBC 分层架构**：上层 `~41.7 Hz` 凸 MPC 进行 `0.24 s` 前瞻接触力分配，下层 `500 Hz` 加权 WBC 在动力学、摩擦锥与 `±17 Nm` 关节力矩硬约束下求解全身加速度与前馈力矩。
+- **500 Hz 硬实时零堆分配**：控制循环运行于 `PREEMPT_RT` + `SCHED_FIFO`，实时路径零动态内存分配、零 DDS 依赖；外部 `/cmd_vel` 经 48 B POSIX Seqlock 共享内存解耦并支持 SBUS 优先仲裁。
+- **多地形工况与离线校验**：内置 `flat / slippery / grass / slope` 4 套预设及 9 项全链路离线数值校验工具 `wbc_verify`。
+
+## 实机展示
 
 <div align="center">
   <table>
@@ -30,15 +38,7 @@
 
 https://github.com/user-attachments/assets/e48e8374-1df3-4eec-b63d-37769962f41b
 
-## Highlights
-
-- **零第三方求解器依赖**：全栈基于 C++17 与 Eigen3 实现，内置编译期定长 ADMM QP 求解器，不依赖 Pinocchio、OCS2、OSQP 或 qpOASES。
-- **闭链解析动力学建模**：针对 60° 斜轴缩放五连杆机构，推导 26 → 18 维一阶/二阶闭链切空间投影及含 16 根连杆惯量与转子反射惯量的 18-DoF 约化动力学。
-- **SRBD-MPC + Weighted WBC 分层架构**：上层 `~41.7 Hz` 凸 MPC 进行 `0.24 s` 前瞻接触力分配，下层 `500 Hz` 加权 WBC 在动力学、摩擦锥与 `±17 Nm` 关节力矩硬约束下求解全身加速度与前馈力矩。
-- **500 Hz 硬实时零堆分配**：控制循环运行于 `PREEMPT_RT` + `SCHED_FIFO`，实时路径零动态内存分配、零 DDS 依赖；外部 `/cmd_vel` 经 48 B POSIX Seqlock 共享内存解耦并支持 SBUS 优先仲裁。
-- **多地形工况与离线校验**：内置 `flat / slippery / grass / slope` 4 套预设及 9 项全链路离线数值校验工具 `wbc_verify`。
-
-## Architecture & Algorithms
+## 系统架构与算法
 
 ```mermaid
 flowchart LR
@@ -88,9 +88,9 @@ $$
 - **状态估计 (`legged_estimation`)**：18 维接触融合卡尔曼滤波（逐腿 7×7 Joseph 形式更新保障半正定，摆动腿施加噪声膨胀，含互补滤波兜底）；结合力矩残差与垂向高度误差双判据触地检测及双阈值（`0.70 / 0.30`）非对称迟滞滤波。
 - **步态与落脚规划 (`legged_interface`)**：对角 Trot（摆动相 $`\sin^2(\pi s)`$ 轨迹）与抬脚上升沿锁存的 2D Raibert 捕获点偏移，支持 `flat / slippery / grass / slope` 4 套预设（MPC 与 WBC 共用摩擦系数 $`\mu`$）。
 
-## Packages & Hardware
+## 代码结构与硬件规格
 
-| Package (`legged/src/`) | Responsibility |
+| 包名 (`legged/src/`) | 功能职责 |
 | :--- | :--- |
 | `legged_description` | URDF 与 MuJoCo 闭链模型描述（`11.52 kg`, `armature=0.0060`） |
 | `legged_common` | 共享类型、`NavCmdShm`（48 B Seqlock ABI）、安全钳位、ADMM QP、无锁遥测 |
@@ -105,7 +105,7 @@ $$
 - **传感与遥控**：Wheeltec / Yesense H30 IMU（`/dev/wheeltec_IMU @ 460800`，FLU）；SBUS 接收机（`100000 8E2`）。
 - **计算与日志**：Ubuntu 22.04 LTS `PREEMPT_RT`，`SCHED_FIFO` 优先级 80，内置 `MTTL v5`（256 B 记录）无锁二进制遥测。
 
-## Quick Start
+## 快速开始
 
 ```bash
 cd legged
@@ -117,6 +117,6 @@ ros2 run legged_controllers wbc_verify
 
 命令行参数、地形预设详表、`legged_cmd_bridge`、`imu_test` 与开机自启脚本见 [legged/README.md](legged/README.md)。
 
-## License
+## 开源协议
 
 [Apache-2.0](LICENSE)

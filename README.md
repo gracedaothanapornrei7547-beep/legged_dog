@@ -44,8 +44,7 @@
 
 ### 实机运行视频
 
-> [!TIP]
-> **待插入运行视频**：本地视频 `docs/VID20260630221357.mp4` 未直接提交进 Git 仓库（避免仓库体积膨胀）。请在 GitHub 网页端打开本 `README.md` 点击右上角 **Edit**，将 `docs/VID20260630221357.mp4` 直接拖入此编辑区域，用生成的 `https://github.com/user-attachments/assets/...` 链接替换本提示块即可实现原生在线播放。
+https://github.com/user-attachments/assets/e48e8374-1df3-4eec-b63d-37769962f41b
 
 ---
 

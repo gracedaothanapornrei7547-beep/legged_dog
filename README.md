@@ -11,9 +11,6 @@
   <img src="https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square" alt="Apache-2.0">
 </p>
 
-> [!NOTE]
-> 当前 `main` 分支为 `v2.0`（SRBD-MPC + 18-DoF 闭链约化动力学 Weighted WBC）。早期基于 VMC 与闭式力分配的实现归档于 [`v1.0`](https://github.com/gracedaothanapornrei7547-beep/legged_dog/tree/v1.0) 标签。
-
 ## 核心特性
 
 - **零第三方求解器依赖**：全栈基于 C++17 与 Eigen3 实现，内置编译期定长 ADMM QP 求解器（支持 `solve_block_diag` 块对角加速），不依赖 Pinocchio、OCS2、OSQP 或 qpOASES。

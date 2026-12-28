@@ -86,9 +86,10 @@ if(rclcpp_FOUND AND geometry_msgs_FOUND)
   target_include_directories(legged_cmd_bridge PRIVATE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   )
-  target_link_libraries(legged_cmd_bridge PRIVATE legged_common::legged_common)
+  # ament_target_dependencies 在 Humble 下使用非 keyword 的 target_link_libraries 签名
+  target_link_libraries(legged_cmd_bridge legged_common::legged_common)
   if(UNIX AND NOT APPLE)
-    target_link_libraries(legged_cmd_bridge PRIVATE rt)
+    target_link_libraries(legged_cmd_bridge rt)
   endif()
   ament_target_dependencies(legged_cmd_bridge rclcpp geometry_msgs)
   install(TARGETS legged_cmd_bridge RUNTIME DESTINATION lib/${PROJECT_NAME})

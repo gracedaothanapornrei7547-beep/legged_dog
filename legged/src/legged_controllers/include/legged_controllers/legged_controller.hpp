@@ -25,6 +25,7 @@
 #include "legged_hw/legged_hw.hpp"
 #include "legged_interface/legged_interface.hpp"
 #include "legged_interface/model/foot_measure.hpp"
+#include "legged_interface/mpc/async_srbd_mpc.hpp"
 #include "legged_wbc/weighted_wbc.hpp"
 
 namespace legged {
@@ -106,6 +107,7 @@ private:
     dynamics::ReducedDynamicsState dyn_state_{};
 
     std::unique_ptr<telem::TelemetryLogger> telem_;
+    std::unique_ptr<planning::AsyncSrbdMpc> async_mpc_;
 
     std::array<LegRuntimeCtx, N_LEGS>             legs_{};
     std::array<std::array<MotorFeedback, 3>, N_LEGS> fb_{};
@@ -152,6 +154,12 @@ private:
     double degraded_since_s_ = -1.0;   // <0 表示总线健康，>=0 记录首次进入降级的时间戳 (s)
     bool   estop_triggered_  = false;  // 防止超时紧急停机重复打印
     std::uint64_t frames_    = 0;
+
+    // 500 Hz WBC 求解耗时统计 (仅主线程写入)
+    std::uint64_t wbc_solve_cnt_  = 0;
+    std::uint64_t wbc_approx_cnt_ = 0;
+    double        wbc_sum_us_     = 0.0;
+    double        wbc_max_us_     = 0.0;
 };
 
 }  // namespace legged

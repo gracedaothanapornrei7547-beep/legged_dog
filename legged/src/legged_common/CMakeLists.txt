@@ -9,6 +9,8 @@ find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Threads REQUIRED)
 
+option(LEGGED_ENABLE_NATIVE_ARCH "Enable -march=native for onboard SIMD acceleration" OFF)
+
 add_library(legged_common INTERFACE)
 add_library(legged_common::legged_common ALIAS legged_common)
 target_include_directories(legged_common INTERFACE
@@ -16,6 +18,9 @@ target_include_directories(legged_common INTERFACE
   $<INSTALL_INTERFACE:include>
 )
 target_link_libraries(legged_common INTERFACE Eigen3::Eigen Threads::Threads)
+if(LEGGED_ENABLE_NATIVE_ARCH AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(legged_common INTERFACE -march=native)
+endif()
 target_compile_definitions(legged_common INTERFACE
   EIGEN_DONT_PARALLELIZE
   $<$<BOOL:${UNIX}>:_GNU_SOURCE>

@@ -9,6 +9,7 @@
 #include "legged_controllers/legged_controller.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <Eigen/Geometry>
@@ -65,6 +66,10 @@ bool LeggedController::init() {
             telem_.reset();
         }
     }
+    if (cfg_.srbd_mpc.enabled && cfg_.srbd_mpc.async_worker) {
+        async_mpc_ = std::make_unique<planning::AsyncSrbdMpc>(cfg_.srbd_mpc);
+        async_mpc_->start();
+    }
     return true;
 }
 
@@ -90,6 +95,14 @@ void LeggedController::starting(double time_s) {
     td_latch_.reset();
     wbc_.reset();
     interface_.srbd_mpc().reset();
+    if (async_mpc_) {
+        async_mpc_->request_reset();
+        async_mpc_->reset_stats();
+    }
+    wbc_solve_cnt_  = 0;
+    wbc_approx_cnt_ = 0;
+    wbc_sum_us_     = 0.0;
+    wbc_max_us_     = 0.0;
 
     // 3. 读取上电初始关节角做正运动学，记录各腿足端位置 body0 作为缓起立插值起点，
     //    并将 MPC 参考足端力初始化为四腿均分整机重力
@@ -136,6 +149,9 @@ void LeggedController::trigger_reset(double time_s) {
     td_latch_.reset();
     wbc_.reset();
     interface_.srbd_mpc().reset();
+    if (async_mpc_) {
+        async_mpc_->request_reset();
+    }
     mpc_tick_cnt_  = 0;
     eff_step_x_    = eff_step_y_ = eff_step_h_ = eff_yaw_ = 0.0;
     cfg_.gait.step_x = cfg_.gait.step_y = cfg_.gait.step_h = 0.0;
@@ -475,6 +491,13 @@ bool LeggedController::compute_wbc_step(double time_s,
     const double z_des = std::max(0.12, -cfg_.gait.stance_z);
 
     if (cfg_.srbd_mpc.enabled) {
+        const bool use_async = cfg_.srbd_mpc.async_worker && (async_mpc_ != nullptr);
+        if (use_async) {
+            planning::SrbdMpcOutput latest{};
+            if (async_mpc_->try_get_latest(latest) && latest.success) {
+                mpc_f_ref_world_ = latest.f_ref_world;
+            }
+        }
         const int div = std::max(1, cfg_.srbd_mpc.update_div);
         if ((mpc_tick_cnt_ % div) == 0) {
             planning::SrbdMpcInput minp{};
@@ -493,9 +516,13 @@ bool LeggedController::compute_wbc_step(double time_s,
             minp.contact_table = planning::SrbdMpc::build_gait_contact_table(
                 t_trot, cfg_.gait.cycle_s, cfg_.gait.stance_frac, cfg_.gait.phase,
                 cfg_.srbd_mpc.dt_mpc, is_stand_mode);
-            const auto mout = interface_.srbd_mpc().solve(minp);
-            if (mout.success) {
-                mpc_f_ref_world_ = mout.f_ref_world;
+            if (use_async) {
+                async_mpc_->submit(minp);
+            } else {
+                const auto mout = interface_.srbd_mpc().solve(minp);
+                if (mout.success) {
+                    mpc_f_ref_world_ = mout.f_ref_world;
+                }
             }
         }
         ++mpc_tick_cnt_;
@@ -560,8 +587,15 @@ bool LeggedController::compute_wbc_step(double time_s,
         }
     }
 
-    // 4. 求解 WeightedWbc (30x38 QP)，逆动力学力矩映射至电机轴并做硬限幅
+    // 4. 求解 WeightedWbc (30x38 QP)，记录求解耗时并映射力矩至电机轴
+    const auto t_wbc0 = std::chrono::steady_clock::now();
     const auto wout = wbc_.update(dyn_state_, R_wb, q_math_arr, dq_math_, wtask, dt_s);
+    const double wbc_us =
+        std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t_wbc0).count();
+    ++wbc_solve_cnt_;
+    wbc_sum_us_ += wbc_us;
+    if (wbc_us > wbc_max_us_) wbc_max_us_ = wbc_us;
+    if (wout.used_approx) ++wbc_approx_cnt_;
     if (!wout.success) return false;
 
     total_wrench_force_body_.setZero();
@@ -770,6 +804,9 @@ void LeggedController::update(double time_s, double dt_s) {
             // 刚从缓起立或复位切入 WBC，清空 QP 热启动避免历史对偶变量污染
             wbc_.reset();
             interface_.srbd_mpc().reset();
+            if (async_mpc_) {
+                async_mpc_->request_reset();
+            }
             mpc_tick_cnt_ = 0;
             wbc_was_active_ = true;
         }
@@ -802,6 +839,29 @@ void LeggedController::update(double time_s, double dt_s) {
 }
 
 void LeggedController::stopping() {
+    if (wbc_solve_cnt_ > 0) {
+        const double wbc_mean = wbc_sum_us_ / static_cast<double>(wbc_solve_cnt_);
+        if (async_mpc_) {
+            const auto ms = async_mpc_->stats();
+            std::printf("[LeggedController] QP 统计: wbc_n=%llu mean=%.1fus max=%.1fus approx=%llu; "
+                        "mpc_async_n=%llu mean=%.1fus max=%.1fus fail=%llu\n",
+                        static_cast<unsigned long long>(wbc_solve_cnt_),
+                        wbc_mean, wbc_max_us_,
+                        static_cast<unsigned long long>(wbc_approx_cnt_),
+                        static_cast<unsigned long long>(ms.solve_count),
+                        ms.mean_us, ms.max_us,
+                        static_cast<unsigned long long>(ms.fail_count));
+        } else {
+            std::printf("[LeggedController] QP 统计: wbc_n=%llu mean=%.1fus max=%.1fus approx=%llu\n",
+                        static_cast<unsigned long long>(wbc_solve_cnt_),
+                        wbc_mean, wbc_max_us_,
+                        static_cast<unsigned long long>(wbc_approx_cnt_));
+        }
+    }
+    if (async_mpc_) {
+        async_mpc_->stop();
+        async_mpc_.reset();
+    }
     if (telem_) {
         telem_->stop();
         telem_.reset();

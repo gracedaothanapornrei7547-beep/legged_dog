@@ -56,6 +56,10 @@ target_link_libraries(legged_controller_node PRIVATE legged_controllers)
 add_executable(wbc_verify src/wbc_verify_main.cpp)
 target_link_libraries(wbc_verify PRIVATE legged_controllers)
 
+# ADMM QP 与 500 Hz 异步/同步实时环路基准测试工具
+add_executable(qp_benchmark src/qp_benchmark_main.cpp)
+target_link_libraries(qp_benchmark PRIVATE legged_controllers)
+
 # 纯 IMU 方向与外参校验工具 (不开 CAN / 不使能电机)
 add_executable(imu_test src/imu_test_main.cpp)
 target_link_libraries(imu_test PRIVATE legged_controllers)
@@ -70,7 +74,7 @@ install(TARGETS legged_controllers
   LIBRARY DESTINATION lib
 )
 
-install(TARGETS legged_controller_node wbc_verify imu_test
+install(TARGETS legged_controller_node wbc_verify qp_benchmark imu_test
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 

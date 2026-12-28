@@ -20,6 +20,7 @@ namespace planning {
 
 struct SrbdMpcConfig {
     bool   enabled       = true;
+    bool   async_worker  = true;        // true 时通过无等待 TripleBuffer 异步求解，消除 500 Hz 主环尖峰
     int    update_div    = 12;          // 降频分频系数 (500 Hz / 12 ≈ 41.7 Hz)；调小响应更快但 CPU 负载升高
     double dt_mpc        = 0.03;        // 单步预测步长 (s)；H=8 时前瞻 0.24 s
     double mass_kg       = 11.52;       // 整机总质量 (kg，须与实机称重及动力学模型一致)
@@ -103,6 +104,8 @@ public:
         bool all_stance);
 
     SrbdMpcOutput solve(const SrbdMpcInput& inp);
+    // 稠密凝聚 + 稠密 ADMM 参考实现 (用于与块对角优化版做数值等价性与加速比基准)
+    SrbdMpcOutput solve_dense(const SrbdMpcInput& inp);
 
 private:
     SrbdMpcConfig cfg_;

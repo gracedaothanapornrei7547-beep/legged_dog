@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <thread>
 
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues>
@@ -21,6 +22,7 @@
 #include "legged_interface/foot_planner/raibert_planner.hpp"
 #include "legged_interface/legged_interface.hpp"
 #include "legged_interface/model/closed_chain_map.hpp"
+#include "legged_interface/mpc/async_srbd_mpc.hpp"
 #include "legged_wbc/weighted_wbc.hpp"
 
 int main() {
@@ -60,7 +62,7 @@ int main() {
         const auto& out = est.output();
         const bool ok = (std::fabs(out.vel_world.x() - 0.35) < 0.02
                       && std::fabs(out.pos_world.z() - 0.23) < 0.01);
-        std::printf("[1/9] 18-DoF 状态估计 KF: vx=%.3f (期望 0.350), z=%.3f (期望 0.230) -> %s\n",
+        std::printf("[1/10] 18-DoF 状态估计 KF: vx=%.3f (期望 0.350), z=%.3f (期望 0.230) -> %s\n",
                     out.vel_world.x(), out.pos_world.z(), ok ? "PASS" : "FAIL");
         if (!ok) ++failures;
     }
@@ -143,7 +145,7 @@ int main() {
         const bool ok_wbc_sign = wout_rd.success && (fz_right_minus_left > 0.0);
 
         const bool ok = (ec.imu_mount_yaw_deg == 0.0 && ok_lvl && ok_nu && ok_rd && ok_wbc_sign);
-        std::printf("[2/9] IMU/FLU 全链路符号自检 (yaw=%.1f°): lvl=%d nu=%d rd=%d wbc_roll=%d (gx=%.1f rby=%.3f dFz_RL=%+.1fN) -> %s\n",
+        std::printf("[2/10] IMU/FLU 全链路符号自检 (yaw=%.1f°): lvl=%d nu=%d rd=%d wbc_roll=%d (gx=%.1f rby=%.3f dFz_RL=%+.1fN) -> %s\n",
                     ec.imu_mount_yaw_deg, ok_lvl, ok_nu, ok_rd, ok_wbc_sign,
                     grav_nu.x(), rb_rd.y, fz_right_minus_left, ok ? "PASS" : "FAIL");
         if (!ok) ++failures;
@@ -177,7 +179,7 @@ int main() {
             max_adr_err = std::max(max_adr_err, (cc.a_foot_drift_body - (tp.v_foot_body - tm.v_foot_body) / (2.0 * eps)).cwiseAbs().maxCoeff());
         }
         const bool ok = (max_jpa_err < 1e-6 && max_bp_err < 1e-5 && max_adr_err < 1e-5);
-        std::printf("[3/9] 闭链解析雅可比数值校验: J_pa=%.2e  b_p=%.2e  a_drift=%.2e -> %s\n",
+        std::printf("[3/10] 闭链解析雅可比数值校验: J_pa=%.2e  b_p=%.2e  a_drift=%.2e -> %s\n",
                     max_jpa_err, max_bp_err, max_adr_err, ok ? "PASS" : "FAIL");
         if (!ok) ++failures;
     }
@@ -201,7 +203,7 @@ int main() {
     const double min_eig = eig.eigenvalues().minCoeff();
     const bool ok_com = (iface.reduced_dynamics().config().base_com_body.norm() < 1e-12);
     const bool ok_dyn = (min_eig > 0.0 && rstate.M_bar.allFinite() && rstate.h_bar.allFinite() && ok_com);
-    std::printf("[4/9] 18-DoF 约化动力学: m=%.2fkg, com=(%.3f,%.3f,%.3f), min_eig(M_bar)=%.4e, 耗时=%.1f us -> %s\n",
+    std::printf("[4/10] 18-DoF 约化动力学: m=%.2fkg, com=(%.3f,%.3f,%.3f), min_eig(M_bar)=%.4e, 耗时=%.1f us -> %s\n",
                 rstate.total_mass,
                 iface.reduced_dynamics().config().base_com_body.x(),
                 iface.reduced_dynamics().config().base_com_body.y(),
@@ -220,7 +222,7 @@ int main() {
         }
         wout = wbc.update(rstate, R_wb, q_stand, dq_zero, task4, 0.002);
         const bool ok4 = wout.success && wout.max_tau_abs <= wbc.config().tau_max + 1e-3;
-        std::printf("[5/9] WeightedWbc (4腿支撑): ok=%d approx=%d iter=%d pr=%.2e dr=%.2e max_tau=%.2fNm -> %s\n",
+        std::printf("[5/10] WeightedWbc (4腿支撑): ok=%d approx=%d iter=%d pr=%.2e dr=%.2e max_tau=%.2fNm -> %s\n",
                     wout.success, wout.used_approx, wout.qp_status.iterations,
                     wout.qp_status.primal_res, wout.qp_status.dual_res,
                     wout.max_tau_abs, ok4 ? "PASS" : "FAIL");
@@ -239,7 +241,7 @@ int main() {
         }
         wbc_us = std::chrono::duration<double, std::micro>(Clock::now() - tw0).count() / 50.0;
         const bool ok2 = wout.success && wout.max_tau_abs <= wbc.config().tau_max + 1e-3;
-        std::printf("[6/9] WeightedWbc (2腿对角): ok=%d approx=%d iter=%d max_tau=%.2fNm, 耗时=%.1f us -> %s\n",
+        std::printf("[6/10] WeightedWbc (2腿对角): ok=%d approx=%d iter=%d max_tau=%.2fNm, 耗时=%.1f us -> %s\n",
                     wout.success, wout.used_approx, wout.qp_status.iterations,
                     wout.max_tau_abs, wbc_us, ok2 ? "PASS" : "FAIL");
         if (!ok2) ++failures;
@@ -249,7 +251,7 @@ int main() {
         for (int i = 0; i < N_LEGS; ++i) task0.a_swing_des_world[i] = Eigen::Vector3d(0.0, 0.0, 3.0);
         wout = wbc.update(rstate, R_wb, q_stand, dq_zero, task0, 0.002);
         const bool ok0 = wout.success;
-        std::printf("[7/9] WeightedWbc (全摆动/腾空): ok=%d approx=%d iter=%d max_tau=%.2fNm -> %s\n",
+        std::printf("[7/10] WeightedWbc (全摆动/腾空): ok=%d approx=%d iter=%d max_tau=%.2fNm -> %s\n",
                     wout.success, wout.used_approx, wout.qp_status.iterations,
                     wout.max_tau_abs, ok0 ? "PASS" : "FAIL");
         if (!ok0) ++failures;
@@ -274,7 +276,7 @@ int main() {
         for (int k = 0; k < 20; ++k) mout = mpc.solve(minp);
         mpc_us = std::chrono::duration<double, std::micro>(Clock::now() - tm0).count() / 20.0;
         const bool ok_mpc = mout.success && std::isfinite(mout.f_ref_world[1].z());
-        std::printf("[8/9] SRBD-MPC 凸优化: ok=%d iter=%d f_ref_z=[%.1f, %.1f, %.1f, %.1f]N, 耗时=%.1f us -> %s\n",
+        std::printf("[8/10] SRBD-MPC 凸优化: ok=%d iter=%d f_ref_z=[%.1f, %.1f, %.1f, %.1f]N, 耗时=%.1f us -> %s\n",
                     mout.success, mout.qp_status.iterations,
                     mout.f_ref_world[0].z(), mout.f_ref_world[1].z(),
                     mout.f_ref_world[2].z(), mout.f_ref_world[3].z(),
@@ -306,9 +308,105 @@ int main() {
             const auto po = pw.update(rstate, R_wb, q_stand, dq_zero, pt, 0.002);
             if (!po.success) ok_all = false;
         }
-        std::printf("[9/9] 地面工况预设 (flat/slippery/grass/slope): -> %s\n",
+        std::printf("[9/10] 地面工况预设 (flat/slippery/grass/slope): -> %s\n",
                     ok_all ? "PASS" : "FAIL");
         if (!ok_all) ++failures;
+    }
+
+    // ------------------------------------------------------------------
+    // 6. 块对角 MPC 等价性与无等待 AsyncSrbdMpc 代号隔离校验
+    // ------------------------------------------------------------------
+    {
+        auto mpc_cfg = iface.srbd_mpc().config();
+        mpc_cfg.qp_settings.warm_start = false;
+        planning::SrbdMpc mpc_dense(mpc_cfg);
+        planning::SrbdMpc mpc_blk(mpc_cfg);
+
+        auto make_inp = [&](double t_phase) {
+            planning::SrbdMpcInput minp{};
+            minp.pos_world     = p_b;
+            minp.z_des         = 0.23;
+            minp.vel_des_world = Eigen::Vector3d(0.35, -0.08, 0.0);
+            for (int i = 0; i < N_LEGS; ++i) {
+                minp.foot_rel_world[i] = rstate.p_foot_world[i] - p_b;
+            }
+            minp.contact_table = planning::SrbdMpc::build_gait_contact_table(
+                t_phase, 0.40, 0.60, {0.5, 0.0, 0.0, 0.5}, mpc_cfg.dt_mpc, false);
+            return minp;
+        };
+
+        double max_blk_diff = 0.0;
+        bool ok_eq = true;
+        const double phases[2] = {0.0, 0.15};
+        for (double ph : phases) {
+            const auto inp = make_inp(ph);
+            const auto od = mpc_dense.solve_dense(inp);
+            const auto ob = mpc_blk.solve(inp);
+            if (!od.success || !ob.success) {
+                ok_eq = false;
+                continue;
+            }
+            for (int i = 0; i < N_LEGS; ++i) {
+                max_blk_diff = std::max(
+                    max_blk_diff, (od.f_ref_world[i] - ob.f_ref_world[i]).cwiseAbs().maxCoeff());
+            }
+        }
+        ok_eq = ok_eq && (max_blk_diff < 1e-8);
+
+        planning::AsyncSrbdMpc async_mpc(mpc_cfg);
+        async_mpc.start();
+
+        auto poll_until = [&](planning::SrbdMpcOutput& out) {
+            const auto t0 = Clock::now();
+            while (std::chrono::duration<double, std::milli>(Clock::now() - t0).count() < 100.0) {
+                if (async_mpc.try_get_latest(out)) return true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return false;
+        };
+
+        const auto inp0 = make_inp(0.0);
+        const auto ref0 = mpc_blk.solve(inp0);
+        async_mpc.submit(inp0);
+        planning::SrbdMpcOutput aout0{};
+        const bool got0 = poll_until(aout0);
+        double async_diff0 = 1e9;
+        if (got0 && aout0.success) {
+            async_diff0 = 0.0;
+            for (int i = 0; i < N_LEGS; ++i) {
+                async_diff0 = std::max(
+                    async_diff0, (aout0.f_ref_world[i] - ref0.f_ref_world[i]).cwiseAbs().maxCoeff());
+            }
+        }
+
+        // 复位代号隔离: 先提交并等待完成，再递增代号但不重提，必须读不到旧解
+        async_mpc.submit(inp0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        async_mpc.request_reset();
+        planning::SrbdMpcOutput stale{};
+        const bool isolated = !async_mpc.try_get_latest(stale);
+
+        // 复位后新请求必须正常收敛
+        const auto inp1 = make_inp(0.15);
+        const auto ref1 = mpc_blk.solve(inp1);
+        async_mpc.submit(inp1);
+        planning::SrbdMpcOutput aout1{};
+        const bool got1 = poll_until(aout1);
+        double async_diff1 = 1e9;
+        if (got1 && aout1.success) {
+            async_diff1 = 0.0;
+            for (int i = 0; i < N_LEGS; ++i) {
+                async_diff1 = std::max(
+                    async_diff1, (aout1.f_ref_world[i] - ref1.f_ref_world[i]).cwiseAbs().maxCoeff());
+            }
+        }
+        async_mpc.stop();
+
+        const bool ok_async = got0 && got1 && isolated && (async_diff0 < 1e-8) && (async_diff1 < 1e-8);
+        const bool ok10 = ok_eq && ok_async;
+        std::printf("[10/10] 块对角 MPC & AsyncSrbdMpc: blk_diff=%.2eN async_diff=%.2eN/%.2eN isolated=%d -> %s\n",
+                    max_blk_diff, async_diff0, async_diff1, isolated, ok10 ? "PASS" : "FAIL");
+        if (!ok10) ++failures;
     }
 
     std::printf("----------------------------------------------------------------\n");

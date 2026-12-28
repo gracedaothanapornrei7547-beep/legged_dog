@@ -20,6 +20,7 @@
 #include <Eigen/Core>
 
 #include "legged_controllers/controller_config.hpp"
+#include "legged_estimation/linear_kalman_filter.hpp"
 #include "legged_interface/legged_interface.hpp"
 #include "legged_interface/mpc/async_srbd_mpc.hpp"
 #include "legged_wbc/weighted_wbc.hpp"

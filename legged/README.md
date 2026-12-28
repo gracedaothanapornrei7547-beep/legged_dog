@@ -16,8 +16,8 @@
 ```text
 legged/src/
 ├── legged_description/   # URDF 与 MuJoCo 闭链模型 (11.52 kg, armature=0.0060)
-├── legged_common/        # 共享类型、NavCmdShm (48 B ABI)、安全钳位、ADMM QP、256 B 无锁遥测、ControllerBase
-├── legged_interface/     # 5-bar 闭链运动学、18-DoF 约化动力学、Trot 步态、2D Raibert、13 态 SRBD-MPC
+├── legged_common/        # 共享类型、NavCmdShm (48 B ABI)、TripleBuffer、安全钳位、ADMM QP、256 B 无锁遥测、ControllerBase
+├── legged_interface/     # 5-bar 闭链运动学、18-DoF 约化动力学、Trot 步态、2D Raibert、13 态 SRBD-MPC 与 AsyncSrbdMpc
 ├── legged_estimation/    # StateEstimateBase、18-DoF 接触融合卡尔曼滤波器、接触检测与迟滞滤波
 ├── legged_wbc/           # WbcBase、WeightedWbc (30x38 全身动力学 QP，含摩擦锥与 ±17 Nm 硬限幅)
 ├── legged_hw/            # LeggedHW、PREEMPT_RT LeggedHWLoop、ParallelHW 与 CAN/IMU/SBUS/SHM 驱动
@@ -30,8 +30,8 @@ legged/src/
 # 1. 拉起 4 路 SocketCAN 接口（幂等，已 UP 绝不 cycle）
 sudo scripts/setup-can.sh
 
-# 2. 编译并加载工作空间
-colcon build --symlink-install
+# 2. 编译并加载工作空间 (机载端可加 -DLEGGED_ENABLE_NATIVE_ARCH=ON 开启 -march=native)
+colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release -DLEGGED_ENABLE_NATIVE_ARCH=ON
 source install/setup.bash
 
 # 3. 可选：启动独立 /cmd_vel -> /dev/shm/legged_nav_cmd 桥节点
@@ -41,9 +41,11 @@ ros2 run legged_controllers legged_cmd_bridge
 # 4. 启动 500 Hz 实时主控（支持 --terrain / --cmd-mode / --only-leg / --terminal / --help）
 ros2 run legged_controllers legged_controller_node --terrain flat --cmd-mode auto
 
-# 5. 硬件与离线自检工具
+# 5. 硬件、离线自检、性能基准与遥测分析工具
 ros2 run legged_controllers imu_test      # 免 CAN / 免使能手掰核验 IMU 安装方向
-ros2 run legged_controllers wbc_verify    # 9 项全链路离线自检与 500 Hz 均摊耗时基准
+ros2 run legged_controllers wbc_verify    # 10 项全链路离线自检与块对角/异步 MPC 校验
+ros2 run legged_controllers qp_benchmark  # 冷/热/换相分位耗时与 500 Hz 同步/异步环路对比
+python3 scripts/plot_telemetry.py log/legged_*.bin --save summary.png  # MTTL v5 遥测解析与出图
 ```
 
 ## 常见路面预设（`--terrain`）
